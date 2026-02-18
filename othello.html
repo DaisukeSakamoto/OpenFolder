@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>オセロ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #eee;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      letter-spacing: 4px;
+      color: #e0e0e0;
+      text-shadow: 0 0 20px rgba(255,255,255,0.2);
+    }
+
+    .scoreboard {
+      display: flex;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .score-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 28px;
+      border-radius: 12px;
+      background: #16213e;
+      border: 2px solid transparent;
+      transition: border-color 0.3s;
+      min-width: 100px;
+    }
+
+    .score-box.active {
+      border-color: #4ecca3;
+      box-shadow: 0 0 16px rgba(78, 204, 163, 0.4);
+    }
+
+    .score-disc {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #555;
+    }
+
+    .score-disc.black {
+      background: radial-gradient(circle at 35% 35%, #555, #000);
+    }
+
+    .score-disc.white {
+      background: radial-gradient(circle at 35% 35%, #fff, #ccc);
+    }
+
+    .score-label {
+      font-size: 0.75rem;
+      color: #aaa;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .score-count {
+      font-size: 2rem;
+      font-weight: bold;
+    }
+
+    .turn-indicator {
+      font-size: 1rem;
+      color: #4ecca3;
+      letter-spacing: 1px;
+      height: 1.4em;
+    }
+
+    .board-wrapper {
+      background: #0d7a3e;
+      padding: 12px;
+      border-radius: 8px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 60px);
+      grid-template-rows: repeat(8, 60px);
+      gap: 2px;
+      background: #0a5e2f;
+    }
+
+    .cell {
+      width: 60px;
+      height: 60px;
+      background: #0d7a3e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s;
+    }
+
+    .cell:hover {
+      background: #0f8a47;
+    }
+
+    .disc {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      position: absolute;
+      transition: transform 0.3s ease;
+      transform-style: preserve-3d;
+    }
+
+    .disc.black {
+      background: radial-gradient(circle at 35% 35%, #555, #000);
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .disc.white {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #cccccc);
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .disc.flip-to-white {
+      animation: flipToWhite 0.35s ease forwards;
+    }
+
+    .disc.flip-to-black {
+      animation: flipToBlack 0.35s ease forwards;
+    }
+
+    @keyframes flipToWhite {
+      0%   { transform: scaleX(1);  background: radial-gradient(circle at 35% 35%, #555, #000); }
+      50%  { transform: scaleX(0); }
+      100% { transform: scaleX(1);  background: radial-gradient(circle at 35% 35%, #ffffff, #cccccc); }
+    }
+
+    @keyframes flipToBlack {
+      0%   { transform: scaleX(1);  background: radial-gradient(circle at 35% 35%, #ffffff, #cccccc); }
+      50%  { transform: scaleX(0); }
+      100% { transform: scaleX(1);  background: radial-gradient(circle at 35% 35%, #555, #000); }
+    }
+
+    .hint {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    .controls {
+      display: flex;
+      gap: 16px;
+    }
+
+    button {
+      padding: 10px 28px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 1px;
+    }
+
+    #restartBtn {
+      background: #4ecca3;
+      color: #1a1a2e;
+      font-weight: bold;
+    }
+
+    #restartBtn:hover {
+      background: #3db892;
+      transform: translateY(-2px);
+    }
+
+    #hintToggle {
+      background: #16213e;
+      color: #4ecca3;
+      border: 2px solid #4ecca3;
+    }
+
+    #hintToggle:hover {
+      background: #4ecca3;
+      color: #1a1a2e;
+      transform: translateY(-2px);
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .result-box {
+      background: #16213e;
+      border-radius: 16px;
+      padding: 40px 60px;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(78,204,163,0.3);
+      border: 2px solid #4ecca3;
+    }
+
+    .result-box h2 {
+      font-size: 2rem;
+      margin-bottom: 12px;
+      color: #4ecca3;
+    }
+
+    .result-box p {
+      font-size: 1.1rem;
+      color: #ccc;
+      margin-bottom: 24px;
+    }
+
+    .result-box button {
+      background: #4ecca3;
+      color: #1a1a2e;
+      font-weight: bold;
+      font-size: 1.1rem;
+      padding: 12px 36px;
+    }
+
+    .result-box button:hover {
+      background: #3db892;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>オセロ</h1>
+
+  <div class="scoreboard">
+    <div class="score-box" id="blackBox">
+      <div class="score-disc black"></div>
+      <div class="score-label">黒</div>
+      <div class="score-count" id="blackScore">2</div>
+    </div>
+    <div class="score-box" id="whiteBox">
+      <div class="score-disc white"></div>
+      <div class="score-label">白</div>
+      <div class="score-count" id="whiteScore">2</div>
+    </div>
+  </div>
+
+  <div class="turn-indicator" id="turnIndicator">黒の番です</div>
+
+  <div class="board-wrapper">
+    <div id="board"></div>
+  </div>
+
+  <div class="controls">
+    <button id="restartBtn">最初から</button>
+    <button id="hintToggle">ヒント: ON</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result-box">
+    <h2 id="resultTitle"></h2>
+    <p id="resultDetail"></p>
+    <button onclick="startGame()">もう一度</button>
+  </div>
+</div>
+
+<script>
+  const EMPTY = 0, BLACK = 1, WHITE = 2;
+  const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+
+  let board, current, showHints;
+
+  function startGame() {
+    board = Array.from({length: 8}, () => Array(8).fill(EMPTY));
+    board[3][3] = WHITE; board[3][4] = BLACK;
+    board[4][3] = BLACK; board[4][4] = WHITE;
+    current = BLACK;
+    showHints = true;
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('hintToggle').textContent = 'ヒント: ON';
+    renderBoard();
+    updateUI();
+  }
+
+  function getFlips(r, c, player) {
+    if (board[r][c] !== EMPTY) return [];
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const flips = [];
+    for (const [dr, dc] of DIRS) {
+      const line = [];
+      let nr = r + dr, nc = c + dc;
+      while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === opponent) {
+        line.push([nr, nc]);
+        nr += dr; nc += dc;
+      }
+      if (line.length > 0 && nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === player) {
+        flips.push(...line);
+      }
+    }
+    return flips;
+  }
+
+  function getValidMoves(player) {
+    const moves = [];
+    for (let r = 0; r < 8; r++)
+      for (let c = 0; c < 8; c++)
+        if (getFlips(r, c, player).length > 0) moves.push([r, c]);
+    return moves;
+  }
+
+  function countScore() {
+    let black = 0, white = 0;
+    for (let r = 0; r < 8; r++)
+      for (let c = 0; c < 8; c++) {
+        if (board[r][c] === BLACK) black++;
+        else if (board[r][c] === WHITE) white++;
+      }
+    return { black, white };
+  }
+
+  function renderBoard() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+    const validMoves = showHints ? new Set(getValidMoves(current).map(([r,c]) => `${r},${c}`)) : new Set();
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        cell.addEventListener('click', onCellClick);
+
+        if (board[r][c] !== EMPTY) {
+          const disc = document.createElement('div');
+          disc.className = `disc ${board[r][c] === BLACK ? 'black' : 'white'}`;
+          cell.appendChild(disc);
+        } else if (validMoves.has(`${r},${c}`)) {
+          const hint = document.createElement('div');
+          hint.className = 'hint';
+          cell.appendChild(hint);
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function updateUI() {
+    const { black, white } = countScore();
+    document.getElementById('blackScore').textContent = black;
+    document.getElementById('whiteScore').textContent = white;
+
+    document.getElementById('blackBox').classList.toggle('active', current === BLACK);
+    document.getElementById('whiteBox').classList.toggle('active', current === WHITE);
+    document.getElementById('turnIndicator').textContent =
+      current === BLACK ? '黒の番です' : '白の番です';
+  }
+
+  function onCellClick(e) {
+    const r = parseInt(e.currentTarget.dataset.r);
+    const c = parseInt(e.currentTarget.dataset.c);
+    const flips = getFlips(r, c, current);
+    if (flips.length === 0) return;
+
+    // Place piece
+    board[r][c] = current;
+
+    // Animate flips
+    const opponent = current === BLACK ? WHITE : BLACK;
+    flips.forEach(([fr, fc]) => {
+      board[fr][fc] = current;
+    });
+
+    const next = opponent;
+    const nextValid = getValidMoves(next);
+    const currValid = getValidMoves(current);
+
+    if (nextValid.length > 0) {
+      current = next;
+    } else if (currValid.length > 0) {
+      // Pass
+      const name = next === BLACK ? '黒' : '白';
+      document.getElementById('turnIndicator').textContent = `${name}はパスです`;
+      setTimeout(() => { renderBoard(); updateUI(); }, 800);
+      renderBoard();
+      return;
+    } else {
+      // Game over
+      renderBoard();
+      showResult();
+      return;
+    }
+
+    renderBoard();
+    updateUI();
+  }
+
+  function showResult() {
+    const { black, white } = countScore();
+    const overlay = document.getElementById('overlay');
+    const title = document.getElementById('resultTitle');
+    const detail = document.getElementById('resultDetail');
+
+    if (black > white) {
+      title.textContent = '黒の勝ち！';
+    } else if (white > black) {
+      title.textContent = '白の勝ち！';
+    } else {
+      title.textContent = '引き分け！';
+    }
+    detail.textContent = `黒 ${black} - 白 ${white}`;
+    overlay.classList.add('show');
+  }
+
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+  document.getElementById('hintToggle').addEventListener('click', () => {
+    showHints = !showHints;
+    document.getElementById('hintToggle').textContent = `ヒント: ${showHints ? 'ON' : 'OFF'}`;
+    renderBoard();
+  });
+
+  startGame();
+</script>
+</body>
+</html>
